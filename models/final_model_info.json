@@ -1,0 +1,65 @@
+{
+  "selected_model": "Huber Regression (rounded)",
+  "selection_rule": "5-fold CV on the training set only. GridSearchCV tunes every model; settings and models whose CV MAE is more than 10% above their training MAE are excluded as overfitting. Among the final candidates, the simplest model whose fold-by-fold MAE is worse than the lowest-CV-MAE model by no more than one paired standard error is chosen. Simplest to most complex: Linear Regression, Huber Regression, Polynomial Regression, KNN, Decision Tree, Random Forest, XGBoost, ANN (neural network).",
+  "overfitting_check": {
+    "train_MAE": 0.2966496297286064,
+    "cv_MAE": 0.30033058828588627,
+    "MAE_gap_percent": 1.2408438064282823,
+    "limit_percent": 10
+  },
+  "estimator": "HuberRegressor",
+  "model_settings": {
+    "alpha": 1.0,
+    "epsilon": 2.0,
+    "fit_intercept": true,
+    "max_iter": 1000,
+    "tol": 1e-05,
+    "warm_start": false
+  },
+  "tuned_settings": {
+    "alpha": 1.0,
+    "epsilon": 2.0,
+    "rounding": "whole points"
+  },
+  "cv_metrics": {
+    "MAE": 0.30033058828588627,
+    "RMSE": 2.078976176528035,
+    "R2": 0.7177528850100197
+  },
+  "test_metrics": {
+    "MAE": 0.2042360060514372,
+    "RMSE": 1.5164254489452407,
+    "R2": 0.8261110060178898
+  },
+  "target": "Exam_Score",
+  "feature_columns": [
+    "Hours_Studied",
+    "Attendance",
+    "Parental_Involvement",
+    "Access_to_Resources",
+    "Extracurricular_Activities",
+    "Sleep_Hours",
+    "Previous_Scores",
+    "Motivation_Level",
+    "Internet_Access",
+    "Tutoring_Sessions",
+    "Family_Income",
+    "Teacher_Quality",
+    "School_Type",
+    "Peer_Influence",
+    "Physical_Activity",
+    "Learning_Disabilities",
+    "Parental_Education_Level",
+    "Distance_from_Home",
+    "Gender"
+  ],
+  "training_rows": 5284,
+  "random_state": 42,
+  "versions": {
+    "scikit-learn": "1.6.1",
+    "pandas": "2.2.3",
+    "numpy": "2.4.6",
+    "xgboost": "3.4.1"
+  },
+  "created": "2026-12-18"
+}
