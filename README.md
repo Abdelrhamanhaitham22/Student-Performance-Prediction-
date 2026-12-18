@@ -6,7 +6,7 @@ An end-to-end machine learning project that predicts students' exam scores based
 
 ## 🚀 Live Demo
 
-[[Open Streamlit App](https://kky262tm2zmhmknhjthvge.streamlit.app/)](https://kky262tm2zmhmknhjthvge.streamlit.app/)
+[(https://kky262tm2zmhmknhjthvge.streamlit.app/)](https://kky262tm2zmhmknhjthvge.streamlit.app/)
 
 ## 📊 Project Stages
 
