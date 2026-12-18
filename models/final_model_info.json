@@ -1,35 +1,31 @@
 {
-  "selected_model": "Huber Regression (rounded)",
-  "selection_rule": "5-fold CV on the training set only. GridSearchCV tunes every model; settings and models whose CV MAE is more than 10% above their training MAE are excluded as overfitting. Among the final candidates, the simplest model whose fold-by-fold MAE is worse than the lowest-CV-MAE model by no more than one paired standard error is chosen. Simplest to most complex: Linear Regression, Huber Regression, Polynomial Regression, KNN, Decision Tree, Random Forest, XGBoost, ANN (neural network).",
+  "selected_model": "Linear Regression (rounded)",
+  "selection_rule": "5-fold CV on the training set only. GridSearchCV tunes KNN and Decision Tree; settings and models whose CV MAE is more than 10% above their training MAE are excluded as overfitting. Among the final candidates, the simplest model whose fold-by-fold MAE is worse than the lowest-CV-MAE model by no more than one paired standard error is chosen. Simplest to most complex: Linear Regression, KNN Regression, Decision Tree.",
   "overfitting_check": {
-    "train_MAE": 0.2966496297286064,
-    "cv_MAE": 0.30033058828588627,
-    "MAE_gap_percent": 1.2408438064282823,
+    "train_MAE": 0.40958479961342353,
+    "cv_MAE": 0.41520670278948424,
+    "MAE_gap_percent": 1.372585892192979,
     "limit_percent": 10
   },
-  "estimator": "HuberRegressor",
+  "estimator": "LinearRegression",
   "model_settings": {
-    "alpha": 1.0,
-    "epsilon": 2.0,
+    "copy_X": true,
     "fit_intercept": true,
-    "max_iter": 1000,
-    "tol": 1e-05,
-    "warm_start": false
+    "n_jobs": null,
+    "positive": false
   },
   "tuned_settings": {
-    "alpha": 1.0,
-    "epsilon": 2.0,
     "rounding": "whole points"
   },
   "cv_metrics": {
-    "MAE": 0.30033058828588627,
-    "RMSE": 2.078976176528035,
-    "R2": 0.7177528850100197
+    "MAE": 0.41520670278948424,
+    "RMSE": 2.1010042314770527,
+    "R2": 0.7120331085199798
   },
   "test_metrics": {
-    "MAE": 0.2042360060514372,
-    "RMSE": 1.5164254489452407,
-    "R2": 0.8261110060178898
+    "MAE": 0.32223903177004537,
+    "RMSE": 1.54606523162959,
+    "R2": 0.8192469667817539
   },
   "target": "Exam_Score",
   "feature_columns": [
@@ -58,8 +54,7 @@
   "versions": {
     "scikit-learn": "1.6.1",
     "pandas": "2.2.3",
-    "numpy": "2.4.6",
-    "xgboost": "3.4.1"
+    "numpy": "2.4.6"
   },
-  "created": "2026-12-18"
+  "created": "2026-12-19"
 }

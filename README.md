@@ -23,6 +23,7 @@ Student-Performance-Prediction/
 ├── app.py
 ├── explanations.py
 ├── requirements.txt
+├── Student_Performance_Reviewed.ipynb
 ├── Student_Performance_XAI.ipynb
 ├── models/
 │   ├── final_model.joblib
@@ -33,21 +34,33 @@ Student-Performance-Prediction/
 
 ## 🤖 Model Results
 
-**Selected Model:** Huber Regression
+**Rounded Linear Regression** had the lowest mean absolute error (MAE) in five-fold cross-validation across 5,284 training rows. The [training notebook](Student_Performance_Reviewed.ipynb) compares three models on the same folds and tests whether rounding to whole exam points improves predictions.
+
+| Model after rounding | Validation MAE (points) |
+|---|---:|
+| Linear Regression | 0.415 |
+| KNN Regression (15 neighbors, Euclidean distance) | 1.443 |
+| Decision Tree | 1.718 |
+
+The model uses 19 original inputs. Enter the score from an earlier exam in the previous score field. The study-hours and attendance interaction and the tutoring flag were evaluated separately and excluded from the saved pipeline.
+
+### Held-out results
+
+The [saved evaluation](models/final_model_info.json) covers 1,322 test rows.
 
 | Metric | Result |
-|--------|--------|
-| MAE | 0.204 |
-| RMSE | 1.516 |
-| R² | 0.826 |
+|---|---:|
+| MAE | 0.322 |
+| RMSE | 1.546 |
+| R² | 0.819 |
 
-Results are provisional because the holdout was previously examined.
+A few large errors raise RMSE more than MAE. The holdout was examined during earlier project work, so treat these estimates as provisional.
 
 ## Explainability
 
 The app displays global mean absolute SHAP contributions and local signed contributions for each prediction. The linear interventional calculation uses the training split as its reference and groups encoded categories by original feature. Contributions explain the unrounded estimate and do not establish causation.
 
-To reproduce the reference and example in Colab, open `Student_Performance_XAI.ipynb` and upload the original `StudentPerformanceFactors.csv`. If the model changes, regenerate the reference before deployment.
+To reproduce the reference and example in Colab, open `Student_Performance_XAI.ipynb` and upload the original `StudentPerformanceFactors.csv`. When updating the model, use the three files from the same notebook_export/models run. The app checks the model hash before showing explanations. If explanations are unavailable, regenerate the reference with the matching model and original training data.
 
 ## 🛠️ Technologies
 

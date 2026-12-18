@@ -1,4 +1,4 @@
-"""Interventional SHAP values for the fitted linear Huber model."""
+"""Interventional SHAP values for the fitted linear model."""
 from pathlib import Path
 import argparse
 import hashlib
