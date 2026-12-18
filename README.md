@@ -6,7 +6,7 @@ An end-to-end machine learning project that predicts students' exam scores based
 
 ## 🚀 Live Demo
 
-[(https://kky262tm2zmhmknhjthvge.streamlit.app/)](https://kky262tm2zmhmknhjthvge.streamlit.app/)
+[Open Streamlit App](https://kky262tm2zmhmknhjthvge.streamlit.app/)
 
 ## 📊 Project Stages
 
@@ -21,10 +21,12 @@ An end-to-end machine learning project that predicts students' exam scores based
 ```text
 Student-Performance-Prediction/
 ├── app.py
+├── explanations.py
 ├── requirements.txt
-├── Student_Performance_Reviewed.ipynb
+├── Student_Performance_XAI.ipynb
 ├── models/
 │   ├── final_model.joblib
+│   ├── explanation_reference.json
 │   └── final_model_info.json
 └── README.md
 ```
@@ -40,6 +42,12 @@ Student-Performance-Prediction/
 | R² | 0.826 |
 
 Results are provisional because the holdout was previously examined.
+
+## Explainability
+
+The app displays global mean absolute SHAP contributions and local signed contributions for each prediction. The linear interventional calculation uses the training split as its reference and groups encoded categories by original feature. Contributions explain the unrounded estimate and do not establish causation.
+
+To reproduce the reference and example in Colab, open `Student_Performance_XAI.ipynb` and upload the original `StudentPerformanceFactors.csv`. If the model changes, regenerate the reference before deployment.
 
 ## 🛠️ Technologies
 
