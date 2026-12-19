@@ -1,90 +1,153 @@
-from pathlib import Path
-import json
 import hashlib
+import json
+from io import BytesIO
+from pathlib import Path
+
 import joblib
 import pandas as pd
 import streamlit as st
+
 from explanations import grouped_values
 
-BASE_DIR = Path(__file__).resolve().parent
-MODEL_PATH = BASE_DIR / "models" / "final_model.joblib"
-INFO_PATH = BASE_DIR / "models" / "final_model_info.json"
-REFERENCE_PATH = BASE_DIR / "models" / "explanation_reference.json"
+MODELS = Path(__file__).resolve().parent / "models"
+MODEL_PATH = MODELS / "final_model.joblib"
+INFO_PATH = MODELS / "final_model_info.json"
+REFERENCE_PATH = MODELS / "explanation_reference.json"
+
+# Each numeric field uses the same limits as the notebook's cleaning rules.
+FIELDS = {
+    "Hours_Studied": ("Hours Studied", 168.0, 1.0),
+    "Attendance": ("Attendance (%)", 100.0, 1.0),
+    "Sleep_Hours": ("Sleep Hours", 24.0, 0.5),
+    "Previous_Scores": ("Previous Exam Score (0–100)", 100.0, 1.0),
+    "Tutoring_Sessions": ("Tutoring Sessions", None, 1),
+    "Physical_Activity": ("Physical Activity", 24.0, 0.5),
+}
+
+
+@st.cache_resource(max_entries=2)
+def load_model(model_bytes):
+    # Cache the exact bytes we deserialize, even when the filename stays the same.
+    return joblib.load(BytesIO(model_bytes))
+
+
+def matching_reference(model_bytes):
+    if not REFERENCE_PATH.is_file():
+        return None
+    reference = json.loads(REFERENCE_PATH.read_text(encoding="utf-8"))
+    if reference.get("model_sha256") == hashlib.sha256(model_bytes).hexdigest():
+        return reference
+    return None
+
+
+def show_model_summary(info):
+    st.caption(f"Model · {info['selected_model']}")
+    with st.expander("Model performance on the test set"):
+        metrics = info["test_metrics"]
+        for column, key in zip(st.columns(3), ("MAE", "RMSE", "R2")):
+            column.metric("R²" if key == "R2" else key, f"{metrics[key]:.3f}", border=True)
+        st.write("MAE is the average error in exam points. RMSE gives larger errors more weight. "
+                 "R² measures how much variation in scores the model explains.")
+        st.caption("The team examined this test set during development. Results are provisional.")
+
+
+def numeric_field(name, median):
+    label, maximum, step = FIELDS[name]
+    number_type = type(step)
+    help_text = {
+        "Hours_Studied": "Total study hours in a week.",
+        "Previous_Scores": "Use a score from an earlier exam, before the exam being predicted.",
+    }
+    return st.number_input(
+        label, min_value=number_type(0), max_value=maximum,
+        value=number_type(median), step=step, help=help_text.get(name),
+    )
+
+
+def reset_form():
+    # A new form key discards unsubmitted edits as well as the last prediction.
+    st.session_state.form_version += 1
+
+
+def student_form(preprocessor):
+    st.session_state.setdefault("form_version", 0)
+    numeric, categorical = preprocessor.transformers_[:2]
+    medians = numeric[1].named_steps["imputer"].statistics_
+    categories = categorical[1].named_steps["onehot"].categories_
+    answers = {}
+    with st.form(f"student_{st.session_state.form_version}"):
+        st.subheader("Study habits and scores")
+        columns = st.columns(2)
+        for i, (name, median) in enumerate(zip(numeric[2], medians)):
+            with columns[i % 2]:
+                answers[name] = numeric_field(name, median)
+        st.subheader("Learning environment and background")
+        columns = st.columns(2)
+        for i, (name, options) in enumerate(zip(categorical[2], categories)):
+            answers[name] = columns[i % 2].selectbox(name.replace("_", " "), list(options))
+        with st.container(horizontal=True):
+            submitted = st.form_submit_button("Predict exam score", type="primary")
+            st.form_submit_button("Reset", on_click=reset_form)
+    return answers if submitted else None
+
+
+def explain_prediction(model, student, reference):
+    base, contributions = grouped_values(model, student, reference)
+    effects = contributions.iloc[0].sort_values(key=abs, ascending=False)
+    effects.index = effects.index.str.replace("_", " ")
+    st.subheader("Why this prediction?")
+    st.write(f"The model starts at a training average of **{base:.2f}** points. "
+             f"Your inputs bring the estimate to **{base + effects.sum():.2f}** before rounding.")
+    for name, points in effects.head(3).items():
+        st.markdown(f"- **{name}** {points:+.2f} points")
+    st.caption("Positive values raise the estimate and negative values lower it. "
+               "These contributions describe the model and cannot establish cause and effect.")
+    with st.expander("All 19 contributions"):
+        st.bar_chart(effects.rename_axis("Feature").rename("Score contribution"),
+                     horizontal=True, sort=False, height=520)
+
+
+def show_result(model, student, reference):
+    prediction = float(model.predict(student)[0])
+    if not 0 <= prediction <= 100:
+        st.warning("The estimate falls outside the exam scale. Check the inputs before using this result.")
+        return
+    st.success(f"Predicted exam score: {prediction:.0f} / 100")
+    st.caption("This is an estimate. Actual exam results can differ.")
+    if reference:
+        explain_prediction(model, student, reference)
+    else:
+        st.warning("Explanations are unavailable for this model version.")
+    with st.expander("Review submitted input"):
+        st.dataframe(student, width="stretch", hide_index=True)
+
 
 st.set_page_config(page_title="Student Exam Score Predictor", page_icon="🎓", layout="wide")
 st.title("Student Exam Score Prediction")
-st.write("Enter a student's academic, behavioral, and environmental information.")
-
-if not MODEL_PATH.exists() or not INFO_PATH.exists():
-    st.error("Missing model files. Place final_model.joblib and final_model_info.json in a 'models' folder beside app.py.")
+if not MODEL_PATH.is_file() or not INFO_PATH.is_file():
+    st.error("The model or its metadata is missing. Check the models folder.")
     st.stop()
 
-@st.cache_resource
-def load_assets():
-    reference = None
-    if REFERENCE_PATH.exists():
-        candidate = json.loads(REFERENCE_PATH.read_text(encoding="utf-8"))
-        if candidate.get("model_sha256") == hashlib.sha256(MODEL_PATH.read_bytes()).hexdigest():
-            reference = candidate
-    return joblib.load(MODEL_PATH), json.loads(INFO_PATH.read_text(encoding="utf-8")), reference
-
-model, info, reference = load_assets()
+model_bytes = MODEL_PATH.read_bytes()
+model = load_model(model_bytes)
+info = json.loads(INFO_PATH.read_text(encoding="utf-8"))
+reference = matching_reference(model_bytes)
 pipeline = getattr(model, "regressor_", model)
-preprocessor = pipeline.named_steps["preprocess"]
-numeric_cols = list(preprocessor.transformers_[0][2])
-categorical_cols = list(preprocessor.transformers_[1][2])
-numeric_transformer = preprocessor.named_transformers_["numeric"]
-categorical_transformer = preprocessor.named_transformers_["categorical"]
-numeric_medians = numeric_transformer.named_steps["imputer"].statistics_
-categorical_categories = categorical_transformer.named_steps["onehot"].categories_
+if (type(pipeline.named_steps["model"]).__name__ != info["estimator"]
+        or list(pipeline.feature_names_in_) != info["feature_columns"]):
+    st.error("The model and its metadata do not match. Deploy the files from the same training run.")
+    st.stop()
 
-with st.form("student_inputs"):
-    st.subheader("Student information")
-    values = {}
-    left, right = st.columns(2)
-    for i, col in enumerate(numeric_cols):
-        default = float(numeric_medians[i])
-        label = "Previous Exam Score (0–100)" if col == "Previous_Scores" else col.replace("_", " ")
-        with (left if i % 2 == 0 else right):
-            if col == "Attendance":
-                value = st.number_input(label, min_value=0.0, max_value=100.0, value=min(100.0, max(0.0, default)), step=1.0)
-            elif col in ("Sleep_Hours", "Physical_Activity"):
-                value = st.number_input(label, min_value=0.0, max_value=24.0, value=min(24.0, max(0.0, default)), step=0.5)
-            elif col == "Previous_Scores":
-                value = st.number_input(label, min_value=0.0, max_value=100.0, value=min(100.0, max(0.0, default)), step=1.0)
-            elif col == "Hours_Studied":
-                value = st.number_input(label, min_value=0.0, max_value=168.0, value=min(168.0, max(0.0, default)), step=1.0)
-            elif col == "Tutoring_Sessions":
-                value = st.number_input(label, min_value=0.0, value=max(0.0, default), step=1.0)
-            else:
-                value = st.number_input(label, value=default)
-            values[col] = value
-
-    for i, col in enumerate(categorical_cols):
-        with (left if i % 2 == 0 else right):
-            values[col] = st.selectbox(col.replace("_", " "), list(categorical_categories[i]))
-
-    submitted = st.form_submit_button("Predict exam score", type="primary")
-
-if submitted:
-    input_df = pd.DataFrame([values], columns=info["feature_columns"])
-    prediction = float(model.predict(input_df)[0])
-    st.success(f"Predicted exam score: {prediction:.0f} / 100")
-    st.caption("This is a model estimate, not a guaranteed exam result.")
-    with st.expander("Review submitted input"):
-        st.dataframe(input_df, width="stretch")
-    if reference:
-        base, contributions = grouped_values(model, input_df, reference)
-        local = contributions.iloc[0].sort_values(key=abs, ascending=False)
-        st.subheader("Why this prediction?")
-        st.caption(f"Reference score: {base:.2f}. Positive values raise the unrounded estimate; negative values lower it.")
-        st.bar_chart(local.rename_axis("Feature").rename("Score contribution"))
-        st.caption("Contributions explain the model estimate before rounding. They do not establish causation.")
-    else:
-        st.warning("Explanations are unavailable for this model version.")
+show_model_summary(info)
+st.write("Enter a student's details to estimate their next exam score and explore the factors behind it.")
+answers = student_form(pipeline.named_steps["preprocess"])
+if answers:
+    student = pd.DataFrame([answers], columns=info["feature_columns"])
+    show_result(model, student, reference)
 
 if reference:
     with st.expander("Most influential features across training students"):
-        importance = pd.Series(reference["global_mean_absolute_shap"], name="Mean absolute SHAP value")
-        st.bar_chart(importance.head(10))
-        st.caption("Average absolute contribution on the training data, grouped by original feature.")
+        importance = pd.Series(reference["global_mean_absolute_shap"]).nlargest(10)
+        importance.index = importance.index.str.replace("_", " ")
+        st.bar_chart(importance.rename("Mean absolute SHAP value"), horizontal=True, sort=False)
+        st.caption("Average size of each feature's contribution in exam points across the training set.")
