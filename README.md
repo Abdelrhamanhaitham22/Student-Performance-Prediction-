@@ -87,13 +87,7 @@ streamlit run app.py
 
 License: CC0
 
-## 👥 Team Responsibilities
 
-- Person 1 — Problem Definition & Data Cleaning
-- Person 2 — Exploratory Data Analysis
-- Person 3 — Preprocessing & Feature Engineering
-- Person 4 — Model Development & Evaluation
-- Person 5 — Explainable AI & Streamlit Deployment
 
 ## ⚠️ Limitations
 
